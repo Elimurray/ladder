@@ -3,6 +3,9 @@ const router = express.Router();
 const pool = require("../config/db");
 const { authMiddleware, adminMiddleware, drawAdminMiddleware } = require("../middleware/auth");
 
+// Profile stats and match history only include matches submitted on/after this date
+const STATS_START_DATE = "2026-02-09";
+
 // Get my profile
 router.get("/me", authMiddleware, async (req, res) => {
   try {
@@ -40,10 +43,9 @@ router.get("/history", authMiddleware, async (req, res) => {
        FROM matches m
        LEFT JOIN users u ON m.opponent_id = u.id
        LEFT JOIN ladder_history lh ON lh.user_id = m.player_id AND lh.week_date = m.week_date
-       WHERE m.player_id = $1 AND m.admin_approved = true
-       ORDER BY m.week_date DESC
-       LIMIT 20`,
-      [req.user.id],
+       WHERE m.player_id = $1 AND m.admin_approved = true AND m.submitted_at >= $2
+       ORDER BY m.week_date DESC`,
+      [req.user.id, STATS_START_DATE],
     );
 
     res.json(matches.rows);
@@ -66,8 +68,8 @@ router.get("/stats", authMiddleware, async (req, res) => {
         SUM(games_won) as total_games_won,
         SUM(games_lost) as total_games_lost
        FROM matches
-       WHERE player_id = $1 AND admin_approved = true AND submitted_at >= '2026-02-09'`,
-      [req.user.id],
+       WHERE player_id = $1 AND admin_approved = true AND submitted_at >= $2`,
+      [req.user.id, STATS_START_DATE],
     );
 
     res.json(stats.rows[0]);
